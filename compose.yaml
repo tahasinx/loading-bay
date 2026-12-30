@@ -1,0 +1,25 @@
+# docker compose up --build, then open http://localhost:3000. Read "Run it for real" in the README before others can reach it.
+x-env: &env
+  DATABASE_URL: postgres://bay:bay@db:5432/bay
+  APP_SECRET: ${APP_SECRET:-local-demo-secret-that-is-not-for-production}
+  DEMO_MODE: ${DEMO_MODE:-true}
+  INSECURE_COOKIES: ${INSECURE_COOKIES:-true}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: bay, POSTGRES_PASSWORD: bay, POSTGRES_DB: bay }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U bay"], interval: 2s, retries: 20 }
+    volumes: ["data:/var/lib/postgresql/data"]
+  setup:
+    build: { context: ., target: tools }
+    command: ["sh", "-c", "npm run db:migrate && if [ $$DEMO_MODE = true ]; then npm run db:seed; fi"]
+    environment: *env
+    depends_on: { db: { condition: service_healthy } }
+  app:
+    build: { context: ., target: app }
+    environment: *env
+    ports: ["${PORT:-3000}:3000"]
+    depends_on: { setup: { condition: service_completed_successfully } }
+volumes: { data: {} }

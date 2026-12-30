@@ -1,0 +1,49 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: bay, POSTGRES_PASSWORD: bay, POSTGRES_DB: bay_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U bay" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://bay:bay@localhost:5432/bay_test
+      APP_SECRET: ci-only-secret-with-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach
+      - name: The app answers, and serves its page
+        run: |
+          for i in $(seq 60); do curl -fs localhost:3000/api/health && break || sleep 2; done
+          curl -fs localhost:3000/ | grep -o "<title>Loading Bay</title>"
+      - name: Without the demo there is one manager and nothing else
+        run: |
+          docker compose down --volumes
+          export DEMO_MODE=false ADMIN_EMAIL=me@example.com ADMIN_PASSWORD=only-for-this-check
+          docker compose up --detach
+          for i in $(seq 60); do curl -fs localhost:3000/api/health && break || sleep 2; done
+          docker compose exec -T db psql -U bay -tAc "select count(*) from users" | grep -x 1
+      - if: failure()
+        run: docker compose logs --tail 60
