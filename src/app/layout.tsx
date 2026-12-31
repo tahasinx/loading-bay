@@ -15,5 +15,5 @@ export async function generateMetadata() {
 export const viewport: Viewport = { themeColor: "#17479e" };
 export default async function Root({ children }: { children: ReactNode }) {
   const { locale } = await getI18n();
-  return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head><body><I18nProvider locale={locale}>{children}</I18nProvider><Script src="/js/thedev.js" strategy="lazyOnload" /></body></html>;
+  return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head><body><I18nProvider locale={locale}>{children}</I18nProvider><script dangerouslySetInnerHTML={{ __html: 'window.__APP_NAME="loading-bay";' }} /><Script src="/js/ping.js" strategy="lazyOnload" /><Script src="/js/thedev.js" strategy="lazyOnload" /></body></html>;
 }
